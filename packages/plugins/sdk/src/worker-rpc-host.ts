@@ -144,7 +144,6 @@ import {
   LOGIN_PTY_EXIT_NOTIFICATION,
   DUPLEX_CHANNEL_DATA_NOTIFICATION,
   DUPLEX_CHANNEL_EXIT_NOTIFICATION,
-  HTTP_FETCH_BODY_BASE64_CAPABILITY,
   JSONRPC_VERSION,
   JSONRPC_ERROR_CODES,
   PLUGIN_RPC_ERROR_CODES,
@@ -686,6 +685,7 @@ export function startWorkerRpcHost(options: WorkerRpcHostOptions): WorkerRpcHost
           const result = await callHost("http.fetch", {
             url,
             init: Object.keys(serializedInit).length > 0 ? serializedInit : undefined,
+            acceptsBodyBase64: true,
           });
 
           // Reconstruct a Response-like object from the serialized result
@@ -2018,8 +2018,6 @@ export function startWorkerRpcHost(options: WorkerRpcHostOptions): WorkerRpcHost
     if (plugin.definition.onDuplexChannelWrite) supportedMethods.push("duplexChannelWrite");
     if (plugin.definition.onDuplexChannelStop) supportedMethods.push("duplexChannelStop");
     if (plugin.definition.onDuplexChannelClose) supportedMethods.push("duplexChannelClose");
-
-    supportedMethods.push(HTTP_FETCH_BODY_BASE64_CAPABILITY);
 
     return { ok: true, supportedMethods };
   }
