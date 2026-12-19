@@ -13,7 +13,7 @@ import { readPaperclipSkillSyncPreference, resolvePaperclipDesiredSkillNames, re
 import { parseObject } from "../../adapters/utils.js";
 import { logger } from "../../middleware/logger.js";
 import { AI_CONNECTION_BUSY_RETRY_REASON, deriveCommentId, extractWakeCommentIds, isNonAssigneeWorkspaceBusyRetry } from "../../modules/run-dispatch/index.js";
-import { createAgentIdentityRedactor, secretEnvironmentValues } from "../agent-identity-redaction.js";
+import { createAgentIdentityRedactor, secretEnvironmentValues, secretNamedEnvironmentValues } from "../agent-identity-redaction.js";
 import { permittedInstructionsConfig } from "../agent-instructions-policy.js";
 import { permittedWorkingFolderConfig } from "../managed-sandbox-host-floor.js";
 import { agentIdentityService, supportsManagedAgentIdentity } from "../agent-identity.js";
@@ -322,6 +322,8 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
       onIdentityRedactorPrepared(identityRedactor);
       const secretKeys = new Set<string>(cached.secretKeys);
       onFailureSecretsResolved(() => collectRunFailureSecretValues(cached.resolvedConfig.env, secretKeys));
+      identityRedactor.addSecretValues([...secretEnvironmentValues(cached.resolvedConfig.env, secretKeys),
+        ...secretNamedEnvironmentValues(cached.resolvedConfig.env, process.env)]);
       let aiConnectionSnapshotPatch: Record<string, unknown> | null = null;
       const cachedObs = cached.observabilityCache;
       const observabilityPromise = cachedObs.mode === "enabled"
@@ -540,7 +542,8 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
       trustPreset,
     }));
   onFailureSecretsResolved(() => collectRunFailureSecretValues(resolvedConfig.env, secretKeys));
-  identityRedactor.addSecretValues(secretEnvironmentValues(resolvedConfig.env, secretKeys));
+  identityRedactor.addSecretValues([...secretEnvironmentValues(resolvedConfig.env, secretKeys),
+    ...secretNamedEnvironmentValues(resolvedConfig.env, process.env)]);
   if (secretManifest.length > 0) {
     context.paperclipSecrets = {
       manifest: secretManifest,
