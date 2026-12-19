@@ -162,6 +162,7 @@ import {
   JsonRpcCallError,
   encodeChannelBytes,
 } from "./protocol.js";
+import { decodeHttpBody } from "./http-body.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -687,7 +688,8 @@ export function startWorkerRpcHost(options: WorkerRpcHostOptions): WorkerRpcHost
           });
 
           // Reconstruct a Response-like object from the serialized result
-          return new Response(result.body, {
+          const nullBodyStatus = result.status === 204 || result.status === 205 || result.status === 304;
+          return new Response(nullBodyStatus ? null : decodeHttpBody(result), {
             status: result.status,
             statusText: result.statusText,
             headers: result.headers,
