@@ -781,6 +781,7 @@ describeEmbeddedPostgres("companySkillService.list", () => {
     const versionsOf = (skillId: string) => db.select().from(companySkillVersions)
       .where(eq(companySkillVersions.companySkillId, skillId));
 
+    await svc.syncBundledSkills(companyId);
     const seeded = await svc.list(companyId);
     const bundled = seeded.find((skill) => skill.key === "paperclipai/paperclip/paperclip");
     if (!bundled?.currentVersionId) throw new Error("Expected seeded bundled skill");
@@ -790,7 +791,7 @@ describeEmbeddedPostgres("companySkillService.list", () => {
     if (!seededHead) throw new Error("Expected seeded head version");
     const seededCount = (await versionsOf(bundled.id)).length;
 
-    await svc.list(companyId);
+    await svc.syncBundledSkills(companyId);
     expect(await versionsOf(bundled.id)).toHaveLength(seededCount);
 
     await db.update(companySkillVersions)
@@ -799,7 +800,7 @@ describeEmbeddedPostgres("companySkillService.list", () => {
       ] })
       .where(eq(companySkillVersions.id, seededHead.id));
 
-    await svc.list(companyId);
+    await svc.syncBundledSkills(companyId);
 
     const skill = await db.select().from(companySkills).where(eq(companySkills.id, bundled.id)).then(rows => rows[0]);
     const versions = await versionsOf(bundled.id);
@@ -812,7 +813,7 @@ describeEmbeddedPostgres("companySkillService.list", () => {
       expect(advanced?.fileInventory).toEqual(seededHead.fileInventory);
     }
 
-    await svc.list(companyId);
+    await svc.syncBundledSkills(companyId);
     expect(await versionsOf(bundled.id)).toHaveLength(seededCount + 1);
   });
 
@@ -825,6 +826,7 @@ describeEmbeddedPostgres("companySkillService.list", () => {
       requireBoardApprovalForNewAgents: false,
     });
 
+    await svc.syncBundledSkills(companyId);
     const seeded = await svc.list(companyId);
     const bundled = seeded.find((skill) => skill.key === "paperclipai/paperclip/paperclip");
     if (!bundled?.currentVersionId) throw new Error("Expected seeded bundled skill");
@@ -841,13 +843,13 @@ describeEmbeddedPostgres("companySkillService.list", () => {
     await db.update(companySkillVersions)
       .set({ authorUserId: "user-1", packageSnapshotId: null, packageFileMap: null, fileInventory: staleInventory })
       .where(eq(companySkillVersions.id, shipped.id));
-    await svc.list(companyId);
+    await svc.syncBundledSkills(companyId);
     expect(await versionsOf()).toHaveLength(seededCount);
 
     await db.update(companySkillVersions)
       .set({ authorUserId: null, releaseId: "bundled-1" })
       .where(eq(companySkillVersions.id, shipped.id));
-    await svc.list(companyId);
+    await svc.syncBundledSkills(companyId);
     expect(await versionsOf()).toHaveLength(seededCount);
 
     await db.update(companySkillVersions)
@@ -861,14 +863,14 @@ describeEmbeddedPostgres("companySkillService.list", () => {
     }).returning();
     await db.update(companySkills).set({ currentVersionId: newerHead!.id })
       .where(eq(companySkills.id, bundled.id));
-    await svc.list(companyId);
+    await svc.syncBundledSkills(companyId);
     const kept = await db.select().from(companySkills).where(eq(companySkills.id, bundled.id)).then(rows => rows[0]);
     expect(kept?.currentVersionId).toBe(newerHead!.id);
     expect(await versionsOf()).toHaveLength(seededCount + 1);
 
     await db.update(companySkills).set({ currentVersionId: shipped.id })
       .where(eq(companySkills.id, bundled.id));
-    await svc.list(companyId);
+    await svc.syncBundledSkills(companyId);
     expect((await db.select().from(companySkills).where(eq(companySkills.id, bundled.id)))[0]?.currentVersionId)
       .toBe(shipped.id);
     expect(await versionsOf()).toHaveLength(seededCount + 1);
