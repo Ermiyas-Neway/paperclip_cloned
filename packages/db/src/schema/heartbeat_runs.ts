@@ -433,5 +433,8 @@ export const heartbeatRuns = pgTable(
         sql`CASE WHEN jsonb_typeof(${table.contextSnapshot} -> 'paperclipSecretRedactions') = 'array' THEN jsonb_array_length(${table.contextSnapshot} -> 'paperclipSecretRedactions') > 0 ELSE false END`,
       )
       .concurrently(),
+    wakeupRequestIdx: index("heartbeat_runs_wakeup_request_id_idx")
+      .on(table.wakeupRequestId)
+      .concurrently(),
   }),
 );
