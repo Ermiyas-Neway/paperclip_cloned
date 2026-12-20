@@ -21,6 +21,7 @@ import { sanitizeRecord } from "../redaction.js";
 import { logger } from "../middleware/logger.js";
 import type { PluginEventBus } from "./plugin-event-bus.js";
 import { instanceSettingsService } from "./instance-settings.js";
+import { currentRequestApiKeyId } from "./request-actor-context.js";
 
 const PLUGIN_EVENT_SET: ReadonlySet<string> = new Set(PLUGIN_EVENT_TYPES);
 const ACTIVITY_ACTION_TO_PLUGIN_EVENT: Readonly<Record<string, PluginEventType>> = {
@@ -77,6 +78,7 @@ export interface LogActivityInput {
   entityId: string;
   agentId?: string | null;
   runId?: string | null;
+  apiKeyId?: string | null;
   agentApiKeyId?: string | null;
   issueId?: string | null;
   details?: Record<string, unknown> | null;
@@ -91,6 +93,7 @@ export type ActivityDetailsRedactor = (
 
 export interface PersistActivityOptions {
   redactor?: ActivityDetailsRedactor;
+  requestApiKeyId?: string | null;
 }
 
 export async function createActivityDetailsRedactor(db: ActivityDb): Promise<ActivityDetailsRedactor> {
@@ -190,6 +193,13 @@ export function publishActivity(publication: ActivityPublication) {
   } finally { finish(); }
 }
 
+function resolveActivityApiKeyId(input: LogActivityInput, requestApiKeyId: string | null) {
+  const candidate = readNonEmptyString(input.apiKeyId)
+    ?? readNonEmptyString(input.agentApiKeyId)
+    ?? (input.actorType === "system" ? null : requestApiKeyId);
+  return candidate && isUuidLike(candidate) ? candidate : null;
+}
+
 function buildRawActivityDetails(input: LogActivityInput): Record<string, unknown> | null {
   return input.authorization
     ? {
@@ -206,6 +216,9 @@ async function prepareActivityRows(
   options?: PersistActivityOptions,
 ) {
   if (inputs.length === 0) return [];
+  const requestApiKeyId = options?.requestApiKeyId === undefined
+    ? currentRequestApiKeyId()
+    : options.requestApiKeyId;
   const rawDetailsList = inputs.map(buildRawActivityDetails);
   const needsRedactor = rawDetailsList.some((raw) => raw !== null);
   const [redactor, responsibleUserIds] = await Promise.all([
@@ -223,6 +236,7 @@ async function prepareActivityRows(
     }
     return {
       input,
+      apiKeyId: resolveActivityApiKeyId(input, requestApiKeyId),
       redactedDetails: rawDetails === null ? null : redactor!(rawDetails),
       responsibleUserId: responsibleUserIds[index]!,
     };
@@ -255,6 +269,7 @@ async function notifyIssueActivitySideEffects(runner: Db, input: LogActivityInpu
 
 function buildActivityPublication(
   input: LogActivityInput,
+  apiKeyId: string | null,
   redactedDetails: Record<string, unknown> | null,
   responsibleUserId: string | null,
 ): ActivityPublication {
@@ -267,6 +282,7 @@ function buildActivityPublication(
     entityId: input.entityId,
     agentId: input.agentId ?? null,
     runId: input.runId ?? null,
+    apiKeyId,
     responsibleUserId,
     details: redactedDetails,
   };
@@ -285,6 +301,7 @@ function buildActivityPublication(
           ...redactedDetails,
           agentId: input.agentId ?? null,
           runId: input.runId ?? null,
+          apiKeyId,
           responsibleUserId,
         },
       }
@@ -300,7 +317,7 @@ function buildActivityLogRow(
   prepared: Awaited<ReturnType<typeof prepareActivityRow>>,
   receipt?: { id: string },
 ) {
-  const { input, redactedDetails, responsibleUserId } = prepared;
+  const { input, apiKeyId, redactedDetails, responsibleUserId } = prepared;
   return {
     ...(receipt ? { id: receipt.id } : {}),
     companyId: input.companyId,
@@ -311,6 +328,7 @@ function buildActivityLogRow(
     entityId: input.entityId,
     agentId: input.agentId ?? null,
     runId: input.runId ?? null,
+    apiKeyId,
     responsibleUserId,
     details: redactedDetails,
   };
@@ -360,6 +378,7 @@ export async function persistActivity(
     activity,
     publication: buildActivityPublication(
       input,
+      prepared.apiKeyId,
       prepared.redactedDetails,
       prepared.responsibleUserId,
     ),
@@ -389,11 +408,11 @@ export async function logActivitiesBatch(
 ) {
   if (inputs.length === 0) return [];
   if (inputs.length === 1) {
-    const single = await logActivity(db, inputs[0]!, postCommitPublications, options);
+    const single = await logActivity(db, inputs[0]!, postCommitPublications, { ...options, requestApiKeyId: null });
     return single ? [single] : [];
   }
 
-  const preparedRows = await prepareActivityRows(db, inputs, options);
+  const preparedRows = await prepareActivityRows(db, inputs, { ...options, requestApiKeyId: null });
 
   const insertBatch = async (runner: Db) => {
     for (const { input } of preparedRows) {
@@ -408,9 +427,10 @@ export async function logActivitiesBatch(
   const hasIssueEntity = preparedRows.some(({ input }) => input.entityType === "issue");
   const insertedActivities = await writeOwnedActivity(db, hasIssueEntity, insertBatch);
 
-  for (const { input, redactedDetails, responsibleUserId } of preparedRows) {
+  for (const { input, apiKeyId, redactedDetails, responsibleUserId } of preparedRows) {
     const publication = buildActivityPublication(
       input,
+      apiKeyId,
       redactedDetails,
       responsibleUserId,
     );
