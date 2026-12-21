@@ -7239,11 +7239,20 @@ export function companySkillService(db: Db, options: { actor?: AuthorizationActo
       const bundledUnchanged = bundledHead !== null && !bundledProtected && (bundledRow?.contentPublished ?? false)
         && importedSkillPersistValuesMatchExisting(existing!, { ...values, folderId: existing!.folderId })
         && existing?.metadata?.snapshotHash === asString(incomingMeta.snapshotHash);
-      if (incomingKind === "paperclip_bundled" && existing?.currentVersionId
-        && existing.metadata?.skillSourceState !== "removed"
-        && (bundledProtected || bundledUnchanged)) {
-        out.push(existing);
-        continue;
+      if (incomingKind === "paperclip_bundled" && existing?.currentVersionId) {
+        let current = existing;
+        if (existing.metadata?.skillSourceState === "removed") {
+          const cleared = { ...(existing.metadata as Record<string, unknown>) };
+          delete cleared.skillSourceState;
+          await database.update(companySkills).set({
+            metadata: sql`${companySkills.metadata} - 'skillSourceState'`, updatedAt: new Date(),
+          }).where(eq(companySkills.id, existing.id));
+          current = { ...existing, metadata: cleared };
+        }
+        if (bundledProtected || bundledUnchanged) {
+          out.push(current);
+          continue;
+        }
       }
       if (bundledCategory && !bundledFolder) {
         bundledFolder = await folderSvc.ensureBundledCategory(companyId, bundledFolderLabel(bundledCategory));
