@@ -958,6 +958,7 @@ const NON_RETRYABLE_CONTINUATION_ERROR_CODES = new Set<string>([
   PAPERCLIP_RUNNER_ATTACHMENT_STAGING_NOT_AUTHORIZED,
   PAPERCLIP_RUNNER_ATTACHMENT_STAGING_COUNT_DENIED,
   ...TRUST_PRESET_DENY_REASONS,
+  "binding_not_allowed",
 ]);
 
 // A continuation cancelled with this code is a *deliberate wait* (the latest run
