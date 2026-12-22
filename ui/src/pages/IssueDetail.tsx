@@ -6423,7 +6423,6 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
       invalidateIssueDocumentAnnotationState();
       pushToast({
         title: "Comment deleted",
-        body: "The thread now shows a deleted-comment marker.",
         tone: "success",
       });
     },
