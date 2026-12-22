@@ -1450,6 +1450,7 @@ export function heartbeatService(
     getRoutineEnvForExecutionIssue,
     resolveResponsibleUserIdForRunSeed,
     formatIssueIdentifierLink,
+    retryScheduledRetryNow,
     wakeQueue,
     isSameTaskScope,
     runTaskKey,
