@@ -1004,6 +1004,11 @@ export interface PluginWorkerManager {
 // Implementation: createPluginWorkerHandle
 // ---------------------------------------------------------------------------
 
+export function pluginProcessTitleExecArgv(pluginId: string): string[] {
+  const title = `ppc-${pluginId.replace(/^paperclip\./, "").split("-")[0]}`;
+  return ["--import", `data:text/javascript,${encodeURIComponent(`process.title=${JSON.stringify(title)}`)}`];
+}
+
 /**
  * Create a handle for a single plugin worker process.
  *
@@ -3244,7 +3249,7 @@ export function createPluginWorkerHandle(
 
     const child = fork(options.entrypointPath, [], {
       stdio: ["pipe", "pipe", "pipe", "ipc"],
-      execArgv: options.execArgv ?? [],
+      execArgv: [...(options.execArgv ?? []), ...pluginProcessTitleExecArgv(options.manifest.id)],
       env: workerEnv,
       // Don't let the child keep the parent alive
       detached: false,
