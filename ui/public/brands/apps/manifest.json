@@ -1836,6 +1836,12 @@
       "localAsset": "/brands/apps/softr.png"
     },
     {
+      "slug": "sparkmaas",
+      "provider": "SparkMaaS",
+      "catalogVisible": false,
+      "localAsset": "/brands/apps/sparkmaas.svg"
+    },
+    {
       "slug": "speko",
       "provider": "Speko",
       "catalogVisible": true,
