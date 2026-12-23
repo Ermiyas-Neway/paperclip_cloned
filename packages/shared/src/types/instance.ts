@@ -189,6 +189,7 @@ export interface InstanceExperimentalSettings {
    * runs actually execute inside the preview. Ignored outside a worktree.
    */
   enableWorktreeRunExecution: boolean;
+  enableCreateLatchOwnership: boolean;
   /**
    * Allow agents to attach sandboxed interactive HTML/JS review and decision
    * surfaces (`request_decision_view`) to task decisions. Agents only receive
