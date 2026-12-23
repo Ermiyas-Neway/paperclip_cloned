@@ -15213,7 +15213,7 @@ async function executePaperclipNativeSessionAttempt(
             record(event.payload).channel === "final") {
           completedConversationReply = event;
         }
-        await liveQuestions.observe(event);
+        await liveQuestions.observe(event, { committed: true });
         await projectSessionGoalEvent(event);
         providerUsageLimitObserved ||= nativeProviderUsageLimitFromEvent(event);
         providerFailureObservation.observe(event);
