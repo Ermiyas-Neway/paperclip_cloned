@@ -1884,6 +1884,7 @@ export function enrichWakeContextSnapshot(input: {
 }
 
 const INTERACTION_CONTINUATION_CONTEXT_KEYS = [
+  "mutation",
   "interactionId",
   "interactionKind",
   "interactionStatus",
@@ -1920,9 +1921,7 @@ function normalizeInteractionContinuationWakeContext(
   payload: Record<string, unknown> | null | undefined,
 ) {
   if (isInteractionResolutionWakePayload(payload)) {
-    if (contextSnapshot.interactionKind === "ask_user_questions") {
-      contextSnapshot.mutation = "interaction";
-    }
+    contextSnapshot.mutation = "interaction";
     return;
   }
   clearInteractionContinuationWakeContext(contextSnapshot);
